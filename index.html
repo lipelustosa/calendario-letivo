@@ -39,8 +39,11 @@ dialog label{display:block;font-size:13px;margin:10px 0 4px} dialog input,dialog
 </div>
 <div class="legend" id="legend"></div>
 <div class="grid" id="grid"></div>
+<h2 style="color:var(--navy)">Contagem de Dias Letivos</h2>
+<div id="contagem"></div>
 <h2 style="color:var(--navy)">Resumo dos Bimestres e Feriados de 2027</h2>
 <div id="resumo"></div>
+<p id="totalFinal" style="font-size:17px;font-weight:700;color:var(--navy);margin-top:14px"></p>
 <p class="foot">Calendário Letivo 2027 • 200 Dias Letivos • SEMED Barras/PI <span id="atualizado"></span></p>
 </div>
 
@@ -50,6 +53,13 @@ dialog label{display:block;font-size:13px;margin:10px 0 4px} dialog input,dialog
 <label>CPF (só números)</label><input id="cpf" inputmode="numeric" maxlength="11">
 <label>Senha</label><input id="senha" type="password">
 <div style="margin-top:14px;display:flex;gap:8px"><button onclick="entrar()">Entrar</button><button class="sec" onclick="document.getElementById('dlgLogin').close()">Cancelar</button></div>
+</dialog>
+
+<dialog id="dlgMes">
+<h3 style="margin:0" id="mesTitulo">Editar mês</h3>
+<label>Dias letivos do mês (número oficial da SEMED)</label><input id="mesLetivos" type="number" min="0" max="31">
+<label>Observações do mês (uma por linha)</label><textarea id="mesNotas2" rows="6"></textarea>
+<div style="margin-top:14px;display:flex;gap:8px"><button onclick="aplicarMes()">Aplicar</button><button class="sec" onclick="document.getElementById('dlgMes').close()">Fechar</button></div>
 </dialog>
 
 <dialog id="dlgDia">
@@ -92,7 +102,7 @@ function render(){
       if((startDay+d)%7===0) cells+='</tr><tr>';
     }
     const div=document.createElement('div'); div.className='month';
-    div.innerHTML=`<div class="mhead"><span>${m.nome}</span><span>${m.dias_letivos} dias letivos</span></div>
+    div.innerHTML=`<div class="mhead"><span>${m.nome}</span><span>${m.dias_letivos} dias letivos ${admin?`<button class="no-print" style="background:#fff;color:var(--navy);padding:2px 8px;font-size:12px;border-radius:4px" onclick="editarMes(${mi})">Editar mês</button>`:''}</span></div>
     <table class="cal"><tr><th>D</th><th>S</th><th>T</th><th>Q</th><th>Q</th><th>S</th><th>S</th></tr><tr>${cells}</tr></table>
     <div class="notes">${m.observacoes.join('\n')}</div>`;
     g.appendChild(div);
@@ -150,5 +160,24 @@ async function salvar(){
     document.getElementById('status').textContent=error?('Erro ao salvar: '+error.message):'Salvo e publicado no link.';
   } else { localStorage.setItem('calendario_2027',JSON.stringify(DATA)); document.getElementById('status').textContent='Salvo neste navegador (Supabase ainda não conectado).'; }
 }
+function renderContagem(){
+  const total=DATA.meses.reduce((s,m)=>s+(parseInt(m.dias_letivos)||0),0);
+  document.getElementById('contagem').innerHTML='<table style="width:100%;border-collapse:collapse;font-size:13.5px">'+
+   DATA.meses.map(m=>`<tr><td style="padding:6px;border:1px solid #CBD5E1">${m.nome}</td><td style="text-align:center;border:1px solid #CBD5E1">${m.dias_letivos} dias letivos</td></tr>`).join('')+
+   `<tr style="background:#EEF2F7"><td style="padding:6px;border:1px solid #CBD5E1"><b>Total de dias letivos em 2027</b></td><td style="text-align:center;border:1px solid #CBD5E1"><b>${total}</b></td></tr></table>`;
+  document.getElementById('totalFinal').textContent=`Total de dias letivos em 2027: ${total} dias`;
+}
+let mesCtx=null;
+function editarMes(mi){ mesCtx=mi;
+  document.getElementById('mesTitulo').textContent='Editar mês — '+DATA.meses[mi].nome;
+  document.getElementById('mesLetivos').value=DATA.meses[mi].dias_letivos;
+  document.getElementById('mesNotas2').value=DATA.meses[mi].observacoes.join('\n');
+  document.getElementById('dlgMes').showModal(); }
+function aplicarMes(){ if(mesCtx===null) return;
+  DATA.meses[mesCtx].dias_letivos=parseInt(document.getElementById('mesLetivos').value)||0;
+  DATA.meses[mesCtx].observacoes=document.getElementById('mesNotas2').value.split('\n').filter(x=>x.trim());
+  document.getElementById('dlgMes').close(); render();
+  document.getElementById('status').textContent='Mês atualizado — clique em Salvar alterações.'; }
+const _render=render; render=function(){ _render(); renderContagem(); };
 carregar();
 </script></body></html>
